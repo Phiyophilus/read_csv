@@ -1,0 +1,79 @@
+"""Read people data (name, age, sports) from a CSV file and display it."""
+
+import csv
+import sys
+from collections import defaultdict
+
+
+def read_people(filename):
+    """Read a CSV with columns name, age, sports and return a list of dicts."""
+    people = []
+    with open(filename, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+
+        # Normalise header names so " Name" or "AGE" still work
+        reader.fieldnames = [h.strip().lower() for h in reader.fieldnames]
+
+        required = {"name", "age", "sports"}
+        missing = required - set(reader.fieldnames)
+        if missing:
+            raise ValueError(f"CSV is missing column(s): {', '.join(sorted(missing))}")
+
+        for line_no, row in enumerate(reader, start=2):
+            try:
+                age = int(row["age"].strip())
+            except ValueError:
+                print(f"Skipping line {line_no}: invalid age '{row['age']}'")
+                continue
+
+            # Allow several sports in one cell, separated by ';' or ','
+            raw = row["sports"].replace(";", ",")
+            sports = [s.strip() for s in raw.split(",") if s.strip()]
+
+            people.append({"name": row["name"].strip(), "age": age, "sports": sports})
+    return people
+
+
+def print_table(people):
+    print(f"{'Name':<15}{'Age':<6}Sports")
+    print("-" * 45)
+    for p in people:
+        print(f"{p['name']:<15}{p['age']:<6}{', '.join(p['sports'])}")
+
+
+def print_summary(people):
+    if not people:
+        print("No data found.")
+        return
+
+    avg_age = sum(p["age"] for p in people) / len(people)
+    print(f"\nTotal people: {len(people)}")
+    print(f"Average age:  {avg_age:.1f}")
+
+    by_sport = defaultdict(list)
+    for p in people:
+        for sport in p["sports"]:
+            by_sport[sport.title()].append(p["name"])
+
+    print("\nPlayers per sport:")
+    for sport, names in sorted(by_sport.items()):
+        print(f"  {sport}: {', '.join(names)}")
+
+
+def main():
+    filename = sys.argv[1] if len(sys.argv) > 1 else "people.csv"
+    try:
+        people = read_people(filename)
+    except FileNotFoundError:
+        print(f"File not found: {filename}")
+        sys.exit(1)
+    except ValueError as e:
+        print(f"Error: {e}")
+        sys.exit(1)
+
+    print_table(people)
+    print_summary(people)
+
+
+if __name__ == "__main__":
+    main()
